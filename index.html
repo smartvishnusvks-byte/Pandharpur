@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#B45309" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Pandharpur Yatra — Tour Manager</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Operator Login Overlay (shown when Firebase is configured and user is signed out) -->
+  <div id="auth-screen" class="auth-screen hidden">
+    <div class="auth-card">
+      <div class="devotional-emblem" aria-hidden="true">
+        <svg viewBox="0 0 64 64" width="56" height="56">
+          <circle cx="32" cy="32" r="30" fill="#FEF3C7" stroke="#D97706" stroke-width="2"/>
+          <path d="M32 10 C27 20 26 30 26 42 C26 48 28.5 52 32 52 C35.5 52 38 48 38 42 C38 30 37 20 32 10 Z" fill="#C2410C"/>
+          <path d="M32 18 C29.5 25 29 33 29 41 C29 45 30.3 47.5 32 47.5 C33.7 47.5 35 45 35 41 C35 33 34.5 25 32 18 Z" fill="#FEF3C7"/>
+          <circle cx="32" cy="40" r="3.5" fill="#B91C1C"/>
+        </svg>
+      </div>
+      <p class="devotional-chant">॥ श्री विठ्ठल रखुमाई ॥</p>
+      <h1 class="auth-title">Pandharpur Yatra</h1>
+      <p class="auth-subtitle">Tour Operator Sign In</p>
+      <form id="login-form" class="form-stack">
+        <label class="field">
+          <span>Operator Email</span>
+          <input type="email" id="login-email" required autocomplete="email" placeholder="operator@example.com" />
+        </label>
+        <label class="field">
+          <span>Password</span>
+          <input type="password" id="login-password" required autocomplete="current-password" placeholder="Enter password" />
+        </label>
+        <p id="login-error" class="error-text hidden"></p>
+        <button type="submit" class="btn btn-primary btn-full" id="login-btn">Sign In</button>
+      </form>
+      <p class="auth-footnote">Jai Hari Vitthal • Cloud Sync &amp; Offline Ready</p>
+    </div>
+  </div>
+
+  <!-- Main App Shell -->
+  <div id="app-shell" class="app-shell">
+    <!-- Top Devotional Header -->
+    <header class="top-header">
+      <div class="header-inner">
+        <div class="brand-block">
+          <div class="brand-icon" aria-hidden="true">
+            <svg viewBox="0 0 40 40" width="34" height="34">
+              <circle cx="20" cy="20" r="19" fill="#FFFBEB" fill-opacity="0.18" stroke="#FDE68A" stroke-width="1.5"/>
+              <path d="M20 7 C17 13 16.5 19 16.5 26 C16.5 30 18 32.5 20 32.5 C22 32.5 23.5 30 23.5 26 C23.5 19 23 13 20 7 Z" fill="#FEF3C7"/>
+              <circle cx="20" cy="25" r="2.6" fill="#DC2626"/>
+            </svg>
+          </div>
+          <div>
+            <div class="chant-small">॥ श्री विठ्ठल रखुमाई ॥</div>
+            <h1 class="app-name">Pandharpur Yatra</h1>
+          </div>
+        </div>
+        <div class="header-actions">
+          <span id="sync-badge" class="sync-badge" title="Connection & sync status">Online</span>
+          <button id="backup-btn" class="icon-btn" title="Export JSON Backup" aria-label="Export JSON Backup">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+          </button>
+          <button id="logout-btn" class="icon-btn hidden" title="Sign Out" aria-label="Sign Out">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+              <polyline points="16 17 21 12 16 7"/>
+              <line x1="21" y1="12" x2="9" y2="12"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div id="local-mode-banner" class="local-banner hidden">
+        Local Offline Preview Mode — paste your Firebase <code>apiKey</code> &amp; <code>appId</code> in <code>firebase-config.js</code> for cloud sync.
+      </div>
+    </header>
+
+    <!-- Main Scrollable Content -->
+    <main class="main-content">
+      <!-- TAB 1: HOME -->
+      <section id="tab-home" class="tab-view active">
+        <!-- Upcoming Journey Card -->
+        <div class="card journey-hero">
+          <div class="card-header-row">
+            <span class="pill pill-saffron">Upcoming Journey</span>
+            <button class="text-link" data-goto="trains">All Trains →</button>
+          </div>
+          <div id="home-upcoming-journey"></div>
+        </div>
+
+        <!-- Tour Treasury KPI Grid -->
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">Inward Cash</span>
+            <strong id="kpi-inward" class="kpi-value">₹0</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Total Spent</span>
+            <strong id="kpi-spent" class="kpi-value">₹0</strong>
+          </div>
+          <div class="kpi-card kpi-highlight">
+            <span class="kpi-label">Balance Available</span>
+            <strong id="kpi-balance" class="kpi-value">₹0</strong>
+          </div>
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="quick-actions">
+          <button class="btn btn-primary" data-goto="expenses">+ Add Expense</button>
+          <button class="btn btn-secondary" data-goto="cash">+ Inward Cash</button>
+        </div>
+
+        <!-- Individual Member Balances -->
+        <div class="card">
+          <div class="card-header-row">
+            <div>
+              <h2 class="section-title">Yatri Balances (Live)</h2>
+              <p class="muted-small">Tap any yatri for live ledger &amp; WhatsApp receipt</p>
+            </div>
+            <span id="home-member-count" class="pill pill-muted">0 Yatris</span>
+          </div>
+          <div id="home-balances-list" class="list-stack"></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: TRAINS -->
+      <section id="tab-trains" class="tab-view">
+        <div class="section-header-bar">
+          <div>
+            <h2 class="page-title">Train Tickets</h2>
+            <p class="muted-small">Journeys, PNR, Coach, Seat &amp; Status</p>
+          </div>
+          <button id="open-journey-modal-btn" class="btn btn-primary btn-sm">+ Add Train</button>
+        </div>
+
+        <div class="search-bar">
+          <input type="search" id="train-search" placeholder="Search yatri, PNR, coach, or train..." />
+        </div>
+
+        <div id="journeys-container" class="stack-lg"></div>
+      </section>
+
+      <!-- TAB 3: EXPENSES -->
+      <section id="tab-expenses" class="tab-view">
+        <div class="card">
+          <div class="card-header-row">
+            <h2 class="section-title" id="expense-form-title">Add Expense</h2>
+            <button type="button" id="cancel-expense-edit" class="text-link hidden">Cancel Edit</button>
+          </div>
+          <form id="expense-form" class="form-stack">
+            <input type="hidden" id="expense-id" />
+            <div class="form-row-2">
+              <label class="field">
+                <span>Description *</span>
+                <input type="text" id="expense-desc" required placeholder="e.g., Prasad, Lunch, Auto" />
+              </label>
+              <label class="field">
+                <span>Amount (₹) *</span>
+                <input type="number" id="expense-amount" required min="1" step="0.01" inputmode="decimal" placeholder="0" />
+              </label>
+            </div>
+            <label class="field">
+              <span>Date *</span>
+              <input type="date" id="expense-date" required />
+            </label>
+
+            <div class="member-selector-box">
+              <div class="selector-header">
+                <div>
+                  <strong>Split Among Yatris</strong>
+                  <span id="split-preview" class="split-preview">Select members</span>
+                </div>
+                <div class="selector-btns">
+                  <button type="button" id="select-all-members" class="btn-chip">Select All</button>
+                  <button type="button" id="clear-all-members" class="btn-chip">Clear</button>
+                </div>
+              </div>
+              <div id="expense-members-checklist" class="checkbox-grid"></div>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-full" id="expense-submit-btn">Save Expense</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header-row">
+            <h2 class="section-title">Expense History</h2>
+            <span id="expense-total-pill" class="pill pill-saffron">₹0</span>
+          </div>
+          <div id="expenses-list" class="list-stack"></div>
+        </div>
+      </section>
+
+      <!-- TAB 4: INWARD CASH -->
+      <section id="tab-cash" class="tab-view">
+        <div class="card">
+          <div class="card-header-row">
+            <h2 class="section-title" id="cash-form-title">Record Inward Cash</h2>
+            <button type="button" id="cancel-cash-edit" class="text-link hidden">Cancel Edit</button>
+          </div>
+          <form id="cash-form" class="form-stack">
+            <input type="hidden" id="cash-id" />
+            <label class="field">
+              <span>Yatri (Member) *</span>
+              <select id="cash-member" required></select>
+            </label>
+            <div class="form-row-2">
+              <label class="field">
+                <span>Amount Received (₹) *</span>
+                <input type="number" id="cash-amount" required min="1" step="0.01" inputmode="decimal" placeholder="0" />
+              </label>
+              <label class="field">
+                <span>Date *</span>
+                <input type="date" id="cash-date" required />
+              </label>
+            </div>
+            <label class="field">
+              <span>Note (Optional)</span>
+              <input type="text" id="cash-note" placeholder="e.g., Advance 1, Balance paid" />
+            </label>
+            <button type="submit" class="btn btn-primary btn-full" id="cash-submit-btn">Save Inward Cash</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header-row">
+            <h2 class="section-title">Inward Cash Log</h2>
+            <select id="cash-filter-member" class="compact-select" aria-label="Filter by yatri"></select>
+          </div>
+          <div id="cash-list" class="list-stack"></div>
+        </div>
+      </section>
+
+      <!-- TAB 5: YATRIS (MEMBERS) -->
+      <section id="tab-members" class="tab-view">
+        <div class="section-header-bar">
+          <div>
+            <h2 class="page-title">Yatris Directory</h2>
+            <p class="muted-small" id="members-subtitle">Manage tour members</p>
+          </div>
+          <button id="open-member-modal-btn" class="btn btn-primary btn-sm">+ Add Yatri</button>
+        </div>
+
+        <div id="members-list" class="list-stack"></div>
+      </section>
+
+      <footer class="devotional-footer">
+        <span>॥ पुंडलिक वरदा हरी विठ्ठल • श्री ज्ञानदेव तुकाराम ॥</span>
+      </footer>
+    </main>
+
+    <!-- Bottom Navigation -->
+    <nav class="bottom-nav" aria-label="Main navigation">
+      <button class="nav-item active" data-tab="home">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>
+        </svg>
+        <span>Home</span>
+      </button>
+      <button class="nav-item" data-tab="trains">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="4" y="3" width="16" height="15" rx="3"/>
+          <path d="M4 11h16M8 15h.01M16 15h.01M7 21l2-3M17 21l-2-3"/>
+        </svg>
+        <span>Trains</span>
+      </button>
+      <button class="nav-item" data-tab="expenses">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M6 3h12M6 8h12M6 13l8.5 8M6 13h3a4 4 0 0 0 0-8"/>
+        </svg>
+        <span>Expenses</span>
+      </button>
+      <button class="nav-item" data-tab="cash">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="2" y="6" width="20" height="12" rx="2"/>
+          <circle cx="12" cy="12" r="3"/>
+        </svg>
+        <span>Cash In</span>
+      </button>
+      <button class="nav-item" data-tab="members">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+          <circle cx="9" cy="7" r="4"/>
+          <path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>
+        </svg>
+        <span>Yatris</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- MODAL: Add / Edit Yatri -->
+  <div id="member-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="member-modal-title">Add Yatri</h3>
+        <button class="close-btn" data-close-modal="member-modal" aria-label="Close">&times;</button>
+      </div>
+      <form id="member-form" class="form-stack">
+        <input type="hidden" id="member-id" />
+        <div class="form-row-2">
+          <label class="field">
+            <span>Full Name *</span>
+            <input type="text" id="member-name" required placeholder="e.g., Ramesh Kulkarni" />
+          </label>
+          <label class="field">
+            <span>Age *</span>
+            <input type="number" id="member-age" required min="1" max="120" inputmode="numeric" placeholder="e.g., 58" />
+          </label>
+        </div>
+        <label class="field">
+          <span>Phone Number (Optional)</span>
+          <input type="tel" id="member-phone" placeholder="10-digit mobile number" />
+        </label>
+        <label class="field">
+          <span>Emergency Contact (Optional)</span>
+          <input type="text" id="member-emergency" placeholder="Name &amp; phone number" />
+        </label>
+        <label class="field">
+          <span>ID Proof Reference (Optional)</span>
+          <input type="text" id="member-idproof" placeholder="e.g., Aadhaar ****1234" />
+        </label>
+        <button type="submit" class="btn btn-primary btn-full">Save Yatri</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Add / Edit Train Journey -->
+  <div id="journey-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="journey-modal-title">Add Train Journey</h3>
+        <button class="close-btn" data-close-modal="journey-modal" aria-label="Close">&times;</button>
+      </div>
+      <form id="journey-form" class="form-stack">
+        <input type="hidden" id="journey-id" />
+        <div class="form-row-2">
+          <label class="field">
+            <span>Train Number *</span>
+            <input type="text" id="journey-number" required placeholder="e.g., 22159" />
+          </label>
+          <label class="field">
+            <span>Train Name *</span>
+            <input type="text" id="journey-name" required placeholder="e.g., Pandharpur Exp" />
+          </label>
+        </div>
+        <div class="form-row-2">
+          <label class="field">
+            <span>From Station *</span>
+            <input type="text" id="journey-from" required placeholder="e.g., Chennai (MAS)" />
+          </label>
+          <label class="field">
+            <span>To Station *</span>
+            <input type="text" id="journey-to" required placeholder="e.g., Pandharpur (PVR)" />
+          </label>
+        </div>
+        <label class="field">
+          <span>Departure Date &amp; Time *</span>
+          <input type="datetime-local" id="journey-datetime" required />
+        </label>
+        <button type="submit" class="btn btn-primary btn-full">Save Train Journey</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Add / Edit Passenger Ticket -->
+  <div id="ticket-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="ticket-modal-title">Add Ticket</h3>
+        <button class="close-btn" data-close-modal="ticket-modal" aria-label="Close">&times;</button>
+      </div>
+      <form id="ticket-form" class="form-stack">
+        <input type="hidden" id="ticket-id" />
+        <input type="hidden" id="ticket-journey-id" />
+        <label class="field">
+          <span>Yatri (Member) *</span>
+          <select id="ticket-member" required></select>
+        </label>
+        <div class="form-row-2">
+          <label class="field">
+            <span>PNR Number *</span>
+            <input type="text" id="ticket-pnr" required placeholder="10-digit PNR" inputmode="numeric" />
+          </label>
+          <label class="field">
+            <span>Status *</span>
+            <select id="ticket-status" required>
+              <option value="CNF">CNF (Confirmed)</option>
+              <option value="RAC">RAC</option>
+              <option value="WL">WL (Waitlist)</option>
+            </select>
+          </label>
+        </div>
+        <div class="form-row-2">
+          <label class="field">
+            <span>Coach</span>
+            <input type="text" id="ticket-coach" placeholder="e.g., S4, B2" />
+          </label>
+          <label class="field">
+            <span>Seat / Berth</span>
+            <input type="text" id="ticket-seat" placeholder="e.g., 42 LB" />
+          </label>
+        </div>
+        <button type="submit" class="btn btn-primary btn-full">Save Ticket</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Live Yatri Settlement & Statement -->
+  <div id="statement-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-tall">
+      <div class="modal-header">
+        <h3 id="statement-title">Yatri Statement</h3>
+        <button class="close-btn" data-close-modal="statement-modal" aria-label="Close">&times;</button>
+      </div>
+      <div id="statement-body" class="statement-body"></div>
+      <div class="modal-footer-actions">
+        <button id="copy-statement-btn" class="btn btn-secondary">Copy Text</button>
+        <button id="whatsapp-statement-btn" class="btn btn-whatsapp">Share on WhatsApp</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
