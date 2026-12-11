@@ -12,8 +12,8 @@ export const firebaseConfig = {
 export function isFirebaseConfigured() {
   return (
     firebaseConfig.apiKey &&
-    !firebaseConfig.apiKey.includes("AIzaSyAC-PPaXI3_A1f2v04bOJbdK2azz3MAU14") &&
+    !firebaseConfig.apiKey.includes("PASTE_YOUR_") &&
     firebaseConfig.appId &&
-    !firebaseConfig.appId.includes("1:998750705212:web:f218ca316edf4274579539")
+    !firebaseConfig.appId.includes("PASTE_YOUR_")
   );
 }
