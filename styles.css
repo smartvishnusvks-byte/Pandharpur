@@ -319,7 +319,7 @@ body {
   color: var(--saffron-800);
   font-size: 12px;
   font-weight: 600;
-  padding: 4px 10px;
+  padding: 5px 10px;
   border-radius: 999px;
   cursor: pointer;
 }
@@ -352,6 +352,12 @@ body {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.stack-sm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .stack-lg {
@@ -406,7 +412,7 @@ body {
 .bal-neg { color: var(--red-700);   font-weight: 800; font-size: 15px; }
 .bal-zero { color: var(--ink-500);  font-weight: 700; font-size: 14px; }
 
-/* Journey Cards */
+/* Journey Cards & Collapsible Passenger List */
 .journey-route {
   font-size: 17px;
   font-weight: 800;
@@ -419,6 +425,44 @@ body {
   margin-top: 3px;
 }
 
+.journey-summary-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #F5EFE6;
+}
+
+.journey-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.toggle-pax-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid #FDBA74;
+  background: #FFF7ED;
+  color: var(--saffron-800);
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 7px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.toggle-pax-btn.open {
+  background: var(--saffron-800);
+  border-color: var(--saffron-800);
+  color: #FFFBEB;
+}
+
 .pnr-group {
   margin-top: 12px;
   padding-top: 10px;
@@ -429,6 +473,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   margin-bottom: 8px;
   font-size: 12.5px;
   font-weight: 700;
@@ -451,6 +496,76 @@ body {
   font-weight: 800;
   font-size: 13.5px;
   color: var(--saffron-900);
+}
+
+/* Multi-Yatri PNR Modal */
+.pnr-form-scroll {
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.pnr-defaults-box {
+  background: var(--cream-soft);
+  border: 1px solid var(--gold-border);
+  border-radius: var(--radius-md);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pnr-rows-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13.5px;
+  color: var(--saffron-900);
+}
+
+.pnr-yatri-row {
+  background: #FFFDF9;
+  border: 1px solid #F3D9A4;
+  border-radius: var(--radius-md);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pnr-row-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pnr-row-top select {
+  flex: 1;
+}
+
+.pnr-row-remove {
+  width: 32px;
+  height: 36px;
+  border: 1px solid #FECACA;
+  background: #FEF2F2;
+  color: var(--red-700);
+  border-radius: var(--radius-sm);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.pnr-row-bottom {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+}
+
+.pnr-row-bottom input,
+.pnr-row-bottom select {
+  padding: 8px 9px;
+  font-size: 13.5px;
 }
 
 /* Forms */
@@ -655,12 +770,12 @@ input:focus, select:focus {
 
 .modal-card {
   width: 100%;
-  max-width: 500px;
+  max-width: 520px;
   background: #FFFFFF;
   border-radius: 18px;
   padding: 18px;
   box-shadow: var(--shadow-md);
-  max-height: 88vh;
+  max-height: 90vh;
   display: flex;
   flex-direction: column;
 }

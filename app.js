@@ -10,11 +10,10 @@ const state = {
   expenses: [],
   inwardCash: [],
   activeStatementMemberId: null,
-  lastPnrByJourney: {},
-  lastCoachByJourney: {}
+  expandedJourneys: new Set()
 };
 
-let fb = null; // Holds Firebase SDK functions & instances when configured
+let fb = null;
 let unsubscribers = [];
 
 // ---------- Helpers ----------
@@ -302,7 +301,6 @@ function renderAll() {
 }
 
 function renderHome(ledger) {
-  // 1. Upcoming Journey
   const now = Date.now();
   const sortedJourneys = [...state.journeys].sort((a, b) =>
     (a.departure || '').localeCompare(b.departure || '')
@@ -332,14 +330,12 @@ function renderHome(ledger) {
       </div>`;
   }
 
-  // 2. KPI Totals
   $('kpi-inward').textContent = fmtMoney(ledger.totalInward);
   $('kpi-spent').textContent = fmtMoney(ledger.totalExpenses);
   const balEl = $('kpi-balance');
   balEl.textContent = fmtMoney(ledger.totalBalance);
   balEl.className = `kpi-value ${ledger.totalBalance < 0 ? 'bal-neg' : ''}`;
 
-  // 3. Individual Balances
   const members = sortedMembers();
   $('home-member-count').textContent = `${members.length} Yatris`;
   const listEl = $('home-balances-list');
@@ -383,7 +379,10 @@ function renderTrains() {
 
   container.innerHTML = journeys
     .map((j) => {
-      let jTickets = state.tickets.filter((t) => t.journeyId === j.id);
+      const allTickets = state.tickets.filter((t) => t.journeyId === j.id);
+      let jTickets = allTickets;
+      let autoExpandForSearch = false;
+
       if (query) {
         const trainMatch =
           (j.trainNumber || '').toLowerCase().includes(query) ||
@@ -391,7 +390,7 @@ function renderTrains() {
           (j.from || '').toLowerCase().includes(query) ||
           (j.to || '').toLowerCase().includes(query);
         if (!trainMatch) {
-          jTickets = jTickets.filter((t) => {
+          jTickets = allTickets.filter((t) => {
             const name = memberNameById(t.memberId).toLowerCase();
             return (
               name.includes(query) ||
@@ -402,60 +401,67 @@ function renderTrains() {
             );
           });
           if (jTickets.length === 0) return '';
+          autoExpandForSearch = true;
         }
       }
 
-      // Group tickets by PNR
-      const byPnr = {};
-      jTickets.forEach((t) => {
-        const key = (t.pnr || 'No PNR').trim();
-        if (!byPnr[key]) byPnr[key] = [];
-        byPnr[key].push(t);
-      });
+      const cnfCount = allTickets.filter((t) => t.status === 'CNF').length;
+      const isExpanded = autoExpandForSearch || state.expandedJourneys.has(j.id);
 
-      const pnrHtml = Object.keys(byPnr).length
-        ? Object.entries(byPnr)
-            .map(([pnr, items]) => {
-              items.sort((a, b) => memberNameById(a.memberId).localeCompare(memberNameById(b.memberId)));
-              return `
-                <div class="pnr-group">
-                  <div class="pnr-header">
-                    <span>PNR: ${esc(pnr)}</span>
-                    <span>${items.length} passenger${items.length > 1 ? 's' : ''}</span>
-                  </div>
-                  ${items
-                    .map(
-                      (t) => `
-                    <div class="ticket-row">
-                      <div class="row-main">
-                        <div class="row-title">${esc(memberNameById(t.memberId))}</div>
-                        <div class="ticket-seat">
-                          ${t.coach ? `Coach ${esc(t.coach)}` : 'Coach —'} • ${t.seat ? `Seat ${esc(t.seat)}` : 'Seat —'}
+      let paxSectionHtml = '';
+      if (isExpanded) {
+        const byPnr = {};
+        jTickets.forEach((t) => {
+          const key = (t.pnr || 'No PNR').trim();
+          if (!byPnr[key]) byPnr[key] = [];
+          byPnr[key].push(t);
+        });
+
+        paxSectionHtml = Object.keys(byPnr).length
+          ? Object.entries(byPnr)
+              .map(([pnr, items]) => {
+                items.sort((a, b) => memberNameById(a.memberId).localeCompare(memberNameById(b.memberId)));
+                const sampleCoach = items.find((x) => x.coach)?.coach || '';
+                return `
+                  <div class="pnr-group">
+                    <div class="pnr-header">
+                      <span>PNR: ${esc(pnr)} (${items.length})</span>
+                      <button class="btn-chip" data-add-to-pnr="${esc(j.id)}" data-pnr="${esc(pnr)}" data-coach="${esc(sampleCoach)}">+ Add to PNR</button>
+                    </div>
+                    ${items
+                      .map(
+                        (t) => `
+                      <div class="ticket-row">
+                        <div class="row-main">
+                          <div class="row-title">${esc(memberNameById(t.memberId))}</div>
+                          <div class="ticket-seat">
+                            ${t.coach ? `Coach ${esc(t.coach)}` : 'Coach —'} • ${t.seat ? `Seat ${esc(t.seat)}` : 'Seat —'}
+                          </div>
                         </div>
-                      </div>
-                      <div style="display:flex;align-items:center;gap:6px;">
-                        <span class="status-badge status-${esc(t.status || 'CNF')}">${esc(t.status || 'CNF')}</span>
-                        <button class="action-link" data-edit-ticket="${esc(t.id)}">Edit</button>
-                        <button class="action-link danger" data-delete-ticket="${esc(t.id)}">Del</button>
-                      </div>
-                    </div>`
-                    )
-                    .join('')}
-                </div>`;
-            })
-            .join('')
-        : `<div class="empty-state" style="padding:12px 0;">No passenger tickets added for this train yet.</div>`;
+                        <div style="display:flex;align-items:center;gap:6px;">
+                          <span class="status-badge status-${esc(t.status || 'CNF')}">${esc(t.status || 'CNF')}</span>
+                          <button class="action-link" data-edit-ticket="${esc(t.id)}">Edit</button>
+                          <button class="action-link danger" data-delete-ticket="${esc(t.id)}">Del</button>
+                        </div>
+                      </div>`
+                      )
+                      .join('')}
+                  </div>`;
+              })
+              .join('')
+          : `<div class="empty-state" style="padding:12px 0;">No passenger tickets added for this train yet.</div>`;
+      }
 
       return `
         <div class="card">
-          <div class="card-header-row" style="margin-bottom:6px;">
+          <div class="card-header-row" style="margin-bottom:4px;">
             <div>
               <div class="journey-route">${esc(j.from)} → ${esc(j.to)}</div>
               <div class="journey-meta"><strong>${esc(j.trainNumber)}</strong> • ${esc(j.trainName)}</div>
               <div class="journey-meta">${esc(fmtDateTime(j.departure))}</div>
             </div>
             <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end;">
-              <button class="btn btn-primary btn-sm" data-add-ticket="${esc(j.id)}">+ Seat</button>
+              <button class="btn btn-primary btn-sm" data-add-pnr="${esc(j.id)}">+ Add PNR</button>
               <div>
                 <button class="action-link" data-copy-train="${esc(j.id)}">Copy</button>
                 <button class="action-link" data-edit-journey="${esc(j.id)}">Edit</button>
@@ -463,7 +469,18 @@ function renderTrains() {
               </div>
             </div>
           </div>
-          ${pnrHtml}
+
+          <div class="journey-summary-bar">
+            <div class="journey-pills">
+              <span class="pill pill-saffron">${allTickets.length} Yatris</span>
+              <span class="pill pill-muted">${cnfCount} CNF</span>
+            </div>
+            <button class="toggle-pax-btn ${isExpanded ? 'open' : ''}" data-toggle-pax="${esc(j.id)}">
+              ${isExpanded ? 'Hide Passenger List ▲' : `View Passenger List (${jTickets.length}) ▼`}
+            </button>
+          </div>
+
+          ${paxSectionHtml}
         </div>`;
     })
     .join('');
@@ -473,6 +490,101 @@ function renderTrains() {
   }
 }
 
+// ---------- Multi-Yatri PNR Modal Helpers ----------
+function getAvailableMembersForJourney(journeyId) {
+  const bookedIds = new Set(
+    state.tickets.filter((t) => t.journeyId === journeyId).map((t) => t.memberId)
+  );
+  return sortedMembers().filter((m) => !bookedIds.has(m.id));
+}
+
+function createPnrRowElement(journeyId, defaultCoach, defaultStatus) {
+  const available = getAvailableMembersForJourney(journeyId);
+  const alreadyPicked = new Set(
+    Array.from($('pnr-rows-container').querySelectorAll('select.pnr-row-member'))
+      .map((s) => s.value)
+      .filter(Boolean)
+  );
+
+  const row = document.createElement('div');
+  row.className = 'pnr-yatri-row';
+
+  const optionsHtml =
+    `<option value="">Select yatri...</option>` +
+    available
+      .map((m) => {
+        const disabled = alreadyPicked.has(m.id) ? 'disabled' : '';
+        return `<option value="${esc(m.id)}" ${disabled}>${esc(m.name)}</option>`;
+      })
+      .join('');
+
+  row.innerHTML = `
+    <div class="pnr-row-top">
+      <select class="pnr-row-member" required>${optionsHtml}</select>
+      <button type="button" class="pnr-row-remove" title="Remove row" aria-label="Remove row">&times;</button>
+    </div>
+    <div class="pnr-row-bottom">
+      <input type="text" class="pnr-row-coach" placeholder="Coach (S4)" value="${esc(defaultCoach)}" />
+      <input type="text" class="pnr-row-seat" placeholder="Seat (42 LB)" />
+      <select class="pnr-row-status">
+        <option value="CNF" ${defaultStatus === 'CNF' ? 'selected' : ''}>CNF</option>
+        <option value="RAC" ${defaultStatus === 'RAC' ? 'selected' : ''}>RAC</option>
+        <option value="WL" ${defaultStatus === 'WL' ? 'selected' : ''}>WL</option>
+      </select>
+    </div>
+  `;
+
+  row.querySelector('.pnr-row-remove').addEventListener('click', () => {
+    const container = $('pnr-rows-container');
+    if (container.children.length > 1) {
+      row.remove();
+      refreshPnrRowDropdowns();
+    } else {
+      showToast('Keep at least 1 yatri row');
+    }
+  });
+
+  row.querySelector('.pnr-row-member').addEventListener('change', refreshPnrRowDropdowns);
+  return row;
+}
+
+function refreshPnrRowDropdowns() {
+  const selects = Array.from($('pnr-rows-container').querySelectorAll('select.pnr-row-member'));
+  const selectedValues = new Set(selects.map((s) => s.value).filter(Boolean));
+  selects.forEach((sel) => {
+    const current = sel.value;
+    Array.from(sel.options).forEach((opt) => {
+      if (!opt.value) return;
+      opt.disabled = opt.value !== current && selectedValues.has(opt.value);
+    });
+  });
+}
+
+function openPnrModal(journeyId, presetPnr = '', presetCoach = '') {
+  if (state.members.length === 0) {
+    showToast('Add yatris first before adding tickets');
+    return;
+  }
+  const available = getAvailableMembersForJourney(journeyId);
+  if (available.length === 0) {
+    showToast('All yatris already have tickets on this train');
+    return;
+  }
+
+  $('pnr-form').reset();
+  $('pnr-journey-id').value = journeyId;
+  $('pnr-number').value = presetPnr;
+  $('pnr-default-coach').value = presetCoach;
+  $('pnr-default-status').value = 'CNF';
+  $('pnr-modal-title').textContent = presetPnr ? `Add Yatris to PNR ${presetPnr}` : 'Add PNR & Yatris';
+
+  const container = $('pnr-rows-container');
+  container.innerHTML = '';
+  container.appendChild(createPnrRowElement(journeyId, presetCoach, 'CNF'));
+  $('pnr-modal').classList.remove('hidden');
+}
+
+// ---------- Expense & Cash Renderers ----------
 function renderExpenseChecklist(preserveSelection = true) {
   const box = $('expense-members-checklist');
   const members = sortedMembers();
@@ -786,7 +898,6 @@ function closeModal(id) {
 
 // ---------- Event Listeners ----------
 function bindEvents() {
-  // Bottom nav & quick goto
   document.querySelectorAll('.nav-item').forEach((btn) => {
     btn.addEventListener('click', () => switchTab(btn.dataset.tab));
   });
@@ -801,7 +912,6 @@ function bindEvents() {
     if (stmt) renderStatementModal(stmt.dataset.openStatement);
   });
 
-  // Close modal on backdrop tap
   document.querySelectorAll('.modal').forEach((modal) => {
     modal.addEventListener('click', (e) => {
       if (e.target === modal) closeModal(modal.id);
@@ -926,25 +1036,107 @@ function bindEvents() {
 
   $('train-search').addEventListener('input', renderTrains);
 
-  $('journeys-container').addEventListener('click', async (e) => {
-    const addTicketBtn = e.target.closest('[data-add-ticket]');
-    if (addTicketBtn) {
-      const jId = addTicketBtn.dataset.addTicket;
-      if (state.members.length === 0) {
-        showToast('Add yatris first before adding tickets');
+  // Multi-Yatri PNR Modal controls
+  $('add-pnr-row-btn').addEventListener('click', () => {
+    const jId = $('pnr-journey-id').value;
+    const availableCount = getAvailableMembersForJourney(jId).length;
+    const currentRows = $('pnr-rows-container').children.length;
+    if (currentRows >= availableCount) {
+      showToast('All unbooked yatris are already listed');
+      return;
+    }
+    const coach = $('pnr-default-coach').value.trim().toUpperCase();
+    const status = $('pnr-default-status').value;
+    $('pnr-rows-container').appendChild(createPnrRowElement(jId, coach, status));
+  });
+
+  $('pnr-default-coach').addEventListener('input', (e) => {
+    const val = e.target.value.trim().toUpperCase();
+    $('pnr-rows-container').querySelectorAll('.pnr-row-coach').forEach((input) => {
+      if (!input.dataset.edited) input.value = val;
+    });
+  });
+
+  $('pnr-default-status').addEventListener('change', (e) => {
+    const val = e.target.value;
+    $('pnr-rows-container').querySelectorAll('.pnr-row-status').forEach((sel) => {
+      if (!sel.dataset.edited) sel.value = val;
+    });
+  });
+
+  $('pnr-rows-container').addEventListener('input', (e) => {
+    if (e.target.classList.contains('pnr-row-coach')) e.target.dataset.edited = '1';
+  });
+  $('pnr-rows-container').addEventListener('change', (e) => {
+    if (e.target.classList.contains('pnr-row-status')) e.target.dataset.edited = '1';
+  });
+
+  $('pnr-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const jId = $('pnr-journey-id').value;
+    const pnr = $('pnr-number').value.trim();
+    const rows = Array.from($('pnr-rows-container').querySelectorAll('.pnr-yatri-row'));
+
+    const entries = [];
+    const seen = new Set();
+    for (const row of rows) {
+      const memberId = row.querySelector('.pnr-row-member').value;
+      if (!memberId) {
+        showToast('Please select a yatri in every row');
         return;
       }
-      $('ticket-form').reset();
-      $('ticket-id').value = '';
-      $('ticket-journey-id').value = jId;
-      $('ticket-member').innerHTML =
-        `<option value="">Select yatri...</option>` +
-        sortedMembers().map((m) => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('');
-      $('ticket-pnr').value = state.lastPnrByJourney[jId] || '';
-      $('ticket-coach').value = state.lastCoachByJourney[jId] || '';
-      $('ticket-status').value = 'CNF';
-      $('ticket-modal-title').textContent = 'Add Train Ticket';
-      $('ticket-modal').classList.remove('hidden');
+      if (seen.has(memberId)) {
+        showToast('Duplicate yatri selected in the same PNR');
+        return;
+      }
+      seen.add(memberId);
+      entries.push({
+        journeyId: jId,
+        memberId,
+        pnr,
+        coach: row.querySelector('.pnr-row-coach').value.trim().toUpperCase(),
+        seat: row.querySelector('.pnr-row-seat').value.trim().toUpperCase(),
+        status: row.querySelector('.pnr-row-status').value
+      });
+    }
+
+    $('pnr-submit-btn').disabled = true;
+    try {
+      for (const item of entries) {
+        await dbSave('tickets', '', item);
+      }
+      state.expandedJourneys.add(jId);
+      closeModal('pnr-modal');
+      showToast(`Saved ${entries.length} yatri${entries.length > 1 ? 's' : ''} under PNR ${pnr}`);
+      renderTrains();
+    } finally {
+      $('pnr-submit-btn').disabled = false;
+    }
+  });
+
+  $('journeys-container').addEventListener('click', async (e) => {
+    const toggleBtn = e.target.closest('[data-toggle-pax]');
+    if (toggleBtn) {
+      const jId = toggleBtn.dataset.togglePax;
+      if (state.expandedJourneys.has(jId)) {
+        state.expandedJourneys.delete(jId);
+      } else {
+        state.expandedJourneys.add(jId);
+      }
+      renderTrains();
+      return;
+    }
+
+    const addPnrBtn = e.target.closest('[data-add-pnr]');
+    if (addPnrBtn) {
+      openPnrModal(addPnrBtn.dataset.addPnr);
+      return;
+    }
+
+    const addToPnrBtn = e.target.closest('[data-add-to-pnr]');
+    if (addToPnrBtn) {
+      openPnrModal(addToPnrBtn.dataset.addToPnr, addToPnrBtn.dataset.pnr, addToPnrBtn.dataset.coach || '');
+      return;
     }
 
     const editJ = e.target.closest('[data-edit-journey]');
@@ -967,6 +1159,7 @@ function bindEvents() {
       const related = state.tickets.filter((t) => t.journeyId === jId);
       for (const t of related) await dbDelete('tickets', t.id);
       await dbDelete('journeys', jId);
+      state.expandedJourneys.delete(jId);
       showToast('Train journey deleted');
     }
 
@@ -1018,22 +1211,16 @@ function bindEvents() {
   $('ticket-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const id = $('ticket-id').value;
-    const jId = $('ticket-journey-id').value;
-    const pnr = $('ticket-pnr').value.trim();
-    const coach = $('ticket-coach').value.trim().toUpperCase();
-    state.lastPnrByJourney[jId] = pnr;
-    state.lastCoachByJourney[jId] = coach;
-
     await dbSave('tickets', id, {
-      journeyId: jId,
+      journeyId: $('ticket-journey-id').value,
       memberId: $('ticket-member').value,
-      pnr,
-      coach,
+      pnr: $('ticket-pnr').value.trim(),
+      coach: $('ticket-coach').value.trim().toUpperCase(),
       seat: $('ticket-seat').value.trim().toUpperCase(),
       status: $('ticket-status').value
     });
     closeModal('ticket-modal');
-    showToast(id ? 'Ticket updated' : 'Ticket saved');
+    showToast('Ticket updated');
   });
 
   // Expenses form & CRUD
@@ -1202,9 +1389,10 @@ function resetCashForm() {
 // ---------- Service Worker Registration ----------
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch((err) => {
-      console.warn('SW registration skipped:', err);
-    });
+    navigator.serviceWorker
+      .register('./sw.js')
+      .then((reg) => reg.update())
+      .catch((err) => console.warn('SW registration skipped:', err));
   });
 }
 

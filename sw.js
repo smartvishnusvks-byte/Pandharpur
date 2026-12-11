@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pandharpur-yatra-v1';
+const CACHE_NAME = 'pandharpur-yatra-v2';
 const APP_SHELL = [
   './',
   './index.html',
@@ -36,7 +36,7 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
 
-  // Let Firebase Firestore / Auth API calls go straight to network (Firestore handles its own IndexedDB offline cache)
+  // Never intercept Firebase Firestore or Auth API network requests
   if (
     url.hostname.includes('firestore.googleapis.com') ||
     url.hostname.includes('identitytoolkit.googleapis.com') ||
@@ -45,20 +45,17 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Cache-first for app shell and Firebase SDK CDN scripts; network fallback updates cache
+  // Network-first so GitHub Pages updates apply immediately when online;
+  // falls back to offline cache when signal drops on the train.
   event.respondWith(
-    caches.match(request).then((cached) => {
-      const networkFetch = fetch(request)
-        .then((response) => {
-          if (response && response.status === 200 && (response.type === 'basic' || response.type === 'cors')) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-          }
-          return response;
-        })
-        .catch(() => cached);
-
-      return cached || networkFetch;
-    })
+    fetch(request)
+      .then((response) => {
+        if (response && response.status === 200 && (response.type === 'basic' || response.type === 'cors')) {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+        }
+        return response;
+      })
+      .catch(() => caches.match(request))
   );
 });

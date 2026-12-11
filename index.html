@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <!-- Operator Login Overlay (shown when Firebase is configured and user is signed out) -->
+  <!-- Operator Login Overlay -->
   <div id="auth-screen" class="auth-screen hidden">
     <div class="auth-card">
       <div class="devotional-emblem" aria-hidden="true">
@@ -45,7 +45,6 @@
 
   <!-- Main App Shell -->
   <div id="app-shell" class="app-shell">
-    <!-- Top Devotional Header -->
     <header class="top-header">
       <div class="header-inner">
         <div class="brand-block">
@@ -84,11 +83,9 @@
       </div>
     </header>
 
-    <!-- Main Scrollable Content -->
     <main class="main-content">
       <!-- TAB 1: HOME -->
       <section id="tab-home" class="tab-view active">
-        <!-- Upcoming Journey Card -->
         <div class="card journey-hero">
           <div class="card-header-row">
             <span class="pill pill-saffron">Upcoming Journey</span>
@@ -97,7 +94,6 @@
           <div id="home-upcoming-journey"></div>
         </div>
 
-        <!-- Tour Treasury KPI Grid -->
         <div class="kpi-grid">
           <div class="kpi-card">
             <span class="kpi-label">Inward Cash</span>
@@ -113,13 +109,11 @@
           </div>
         </div>
 
-        <!-- Quick Actions -->
         <div class="quick-actions">
           <button class="btn btn-primary" data-goto="expenses">+ Add Expense</button>
           <button class="btn btn-secondary" data-goto="cash">+ Inward Cash</button>
         </div>
 
-        <!-- Individual Member Balances -->
         <div class="card">
           <div class="card-header-row">
             <div>
@@ -371,11 +365,52 @@
     </div>
   </div>
 
-  <!-- MODAL: Add / Edit Passenger Ticket -->
+  <!-- MODAL: Multi-Yatri PNR Entry -->
+  <div id="pnr-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-tall">
+      <div class="modal-header">
+        <h3 id="pnr-modal-title">Add PNR &amp; Yatris</h3>
+        <button class="close-btn" data-close-modal="pnr-modal" aria-label="Close">&times;</button>
+      </div>
+      <form id="pnr-form" class="form-stack pnr-form-scroll">
+        <input type="hidden" id="pnr-journey-id" />
+        <div class="pnr-defaults-box">
+          <label class="field">
+            <span>PNR Number *</span>
+            <input type="text" id="pnr-number" required placeholder="10-digit PNR" inputmode="numeric" />
+          </label>
+          <div class="form-row-2">
+            <label class="field">
+              <span>Default Coach</span>
+              <input type="text" id="pnr-default-coach" placeholder="e.g., S4, B2" />
+            </label>
+            <label class="field">
+              <span>Default Status</span>
+              <select id="pnr-default-status">
+                <option value="CNF">CNF (Confirmed)</option>
+                <option value="RAC">RAC</option>
+                <option value="WL">WL (Waitlist)</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div class="pnr-rows-header">
+          <strong>Yatris under this PNR</strong>
+          <button type="button" id="add-pnr-row-btn" class="btn-chip">+ Add Yatri Row</button>
+        </div>
+        <div id="pnr-rows-container" class="stack-sm"></div>
+
+        <button type="submit" class="btn btn-primary btn-full" id="pnr-submit-btn">Save PNR Group</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Edit Single Passenger Ticket -->
   <div id="ticket-modal" class="modal hidden" role="dialog" aria-modal="true">
     <div class="modal-card">
       <div class="modal-header">
-        <h3 id="ticket-modal-title">Add Ticket</h3>
+        <h3 id="ticket-modal-title">Edit Train Ticket</h3>
         <button class="close-btn" data-close-modal="ticket-modal" aria-label="Close">&times;</button>
       </div>
       <form id="ticket-form" class="form-stack">
@@ -409,7 +444,7 @@
             <input type="text" id="ticket-seat" placeholder="e.g., 42 LB" />
           </label>
         </div>
-        <button type="submit" class="btn btn-primary btn-full">Save Ticket</button>
+        <button type="submit" class="btn btn-primary btn-full">Update Ticket</button>
       </form>
     </div>
   </div>
